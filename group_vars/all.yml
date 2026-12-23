@@ -1,0 +1,32 @@
+---
+departments:
+  dev:
+    group: dev
+    sudo_rule: "/usr/bin/systemctl restart httpd, /usr/bin/journalctl"
+  admin:
+    group: admin
+    sudo_rule: "ALL"
+  hr:
+    group: hr
+    sudo_rule: ""          # no sudo access
+
+archive_home_on_offboard: true
+
+employees:
+  - username: rahul
+    fullname: "Rahul Sharma"
+    department: dev
+    state: active
+    ssh_key: "{{ lookup('file', playbook_dir + '/files/keys/rahul.pub') }}"
+
+  - username: priya
+    fullname: "Priya Das"
+    department: admin
+    state: active
+    ssh_key: "{{ lookup('file', playbook_dir + '/files/keys/priya.pub') }}"
+
+  - username: amit
+    fullname: "Amit Roy"
+    department: hr
+    state: active          # change to "offboarded" during the demo
+    ssh_key: "{{ lookup('file', playbook_dir + '/files/keys/amit.pub') }}"

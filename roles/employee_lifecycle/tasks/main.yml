@@ -1,0 +1,8 @@
+---
+- name: Onboard active employees
+  ansible.builtin.import_tasks: onboard.yml
+  tags: onboard
+
+- name: Offboard departed employees
+  ansible.builtin.import_tasks: offboard.yml
+  tags: offboard

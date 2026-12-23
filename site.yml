@@ -1,0 +1,6 @@
+---
+- name: Employee account lifecycle management
+  hosts: linux_servers
+  become: true
+  roles:
+    - employee_lifecycle

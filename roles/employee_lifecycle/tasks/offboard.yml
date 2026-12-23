@@ -1,0 +1,62 @@
+---
+- name: Check which offboarded users exist
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item.username }}"
+  loop: "{{ employees | selectattr('state', 'equalto', 'offboarded') | list }}"
+  loop_control:
+    label: "{{ item.username }}"
+  register: offboard_check
+  failed_when: false
+
+- name: Kill active sessions
+  ansible.builtin.command: "pkill -KILL -u {{ item.item.username }}"
+  loop: "{{ offboard_check.results }}"
+  loop_control:
+    label: "{{ item.item.username }}"
+  when: item.ansible_facts is defined
+  register: pkill_result
+  changed_when: pkill_result.rc == 0
+  failed_when: pkill_result.rc > 1
+
+- name: Remove SSH authorized_keys
+  ansible.builtin.file:
+    path: "/home/{{ item.item.username }}/.ssh/authorized_keys"
+    state: absent
+  loop: "{{ offboard_check.results }}"
+  loop_control:
+    label: "{{ item.item.username }}"
+  when: item.ansible_facts is defined
+
+- name: Lock account, expire it, remove from groups
+  ansible.builtin.user:
+    name: "{{ item.item.username }}"
+    password_lock: true
+    expires: 0
+    shell: /sbin/nologin
+    groups: ""
+    append: false
+  loop: "{{ offboard_check.results }}"
+  loop_control:
+    label: "{{ item.item.username }}"
+  when: item.ansible_facts is defined
+
+- name: Ensure backup directory exists
+  ansible.builtin.file:
+    path: /var/backups
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: archive_home_on_offboard | bool
+
+- name: Archive home directory
+  ansible.builtin.command:
+    cmd: "tar -czf /var/backups/{{ item.item.username }}-home.tar.gz -C /home {{ item.item.username }}"
+    creates: "/var/backups/{{ item.item.username }}-home.tar.gz"
+  loop: "{{ offboard_check.results }}"
+  loop_control:
+    label: "{{ item.item.username }}"
+  when:
+    - item.ansible_facts is defined
+    - archive_home_on_offboard | bool

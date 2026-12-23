@@ -1,0 +1,56 @@
+---
+- name: Create department groups
+  ansible.builtin.group:
+    name: "{{ item.value.group }}"
+    state: present
+  loop: "{{ departments | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Create departmental sudo rules
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ item.value.group }}"
+    content: "%{{ item.value.group }} ALL=(ALL) {{ item.value.sudo_rule }}\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+  loop: "{{ departments | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.value.sudo_rule | length > 0
+
+- name: Create user accounts
+  ansible.builtin.user:
+    name: "{{ item.username }}"
+    comment: "{{ item.fullname }}"
+    groups: "{{ departments[item.department].group }}"
+    append: true
+    shell: /bin/bash
+    create_home: true
+    state: present
+  loop: "{{ employees | selectattr('state', 'equalto', 'active') | list }}"
+  loop_control:
+    label: "{{ item.username }}"
+
+- name: Ensure .ssh directory exists
+  ansible.builtin.file:
+    path: "/home/{{ item.username }}/.ssh"
+    state: directory
+    owner: "{{ item.username }}"
+    group: "{{ item.username }}"
+    mode: "0700"
+  loop: "{{ employees | selectattr('state', 'equalto', 'active') | list }}"
+  loop_control:
+    label: "{{ item.username }}"
+
+- name: Deploy SSH public keys
+  ansible.builtin.copy:
+    dest: "/home/{{ item.username }}/.ssh/authorized_keys"
+    content: "{{ item.ssh_key | trim }}\n"
+    owner: "{{ item.username }}"
+    group: "{{ item.username }}"
+    mode: "0600"
+  loop: "{{ employees | selectattr('state', 'equalto', 'active') | list }}"
+  loop_control:
+    label: "{{ item.username }}"

@@ -1,0 +1,9 @@
+# Never upload private SSH keys
+files/keys/*
+!files/keys/*.pub
+!files/keys/README.txt
+
+# Ignore temporary files
+*.bak
+*.retry
+*.swp
